@@ -25,11 +25,12 @@ button{font:600 15px system-ui;border:0;border-radius:99px;padding:13px 18px;bac
  <div id="msg" class="note" hidden role="status"></div>
  <div id="list"></div>
  <button id="add" class="gray">+ Ajouter un produit</button>
+ <button id="impb" class="gray">Importer des produits (JSON)</button><input type="file" id="imp" accept="application/json,.json" hidden>
  <div class="bar"><div><button id="pub">Publier les modifications</button><span id="st"></span></div></div>
 </section>
 
 <script>
-const CATS={Headphones:'Casque',Earbuds:'Écouteurs',PowerBanks:'Power bank'};
+const CATS={Headphones:'Casque',Earbuds:'Écouteurs',PowerBanks:'Power bank',Chargers:'Chargeur',Accessories:'Accessoire'};
 const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let pw='',data=null,dirty=false;
@@ -92,6 +93,7 @@ document.addEventListener('click',async e=>{const b=e.target.closest('button');i
  if(b.dataset.pd){const[i,k]=b.dataset.pd.split(',').map(Number);data.products[i].images.splice(k,1);touch();draw()}
  if(b.dataset.pm){const[i,k]=b.dataset.pm.split(',').map(Number);const im=data.products[i].images;im.unshift(im.splice(k,1)[0]);touch();draw()}
  if(b.dataset.del!==undefined&&confirm('Supprimer ce produit ?')){data.products.splice(+b.dataset.del,1);touch();draw()}
+ if(b.id==='impb'){$('imp').click()}
  if(b.id==='add'){data.products.push({id:'prod-'+Date.now().toString(36),category:'Headphones',price:1000,colors:[],images:[],name:{fr:'Nouveau produit',ar:'',en:''}});touch();draw();scrollTo(0,document.body.scrollHeight)}
  if(b.id==='pub'){
   if(!data.products.length){show('Ajoute au moins un produit.',false);return}
@@ -99,5 +101,11 @@ document.addEventListener('click',async e=>{const b=e.target.closest('button');i
   if(x.net||x.status!==200||!x.j.ok){show(why(x),false);status();return}
   dirty=false;status();show('Publié ✓ Le site se met à jour dans environ 1 minute.',true);scrollTo(0,0)}
 });
+$('imp').addEventListener('change',async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;
+ try{const j=JSON.parse(await f.text());const arr=Array.isArray(j)?j:j.products;if(!Array.isArray(arr))throw 0;
+  const have=new Set(data.products.map(p=>p.id));let n=0;
+  for(const p of arr){if(!p||!p.name||!p.name.fr||have.has(p.id))continue;p.images=(p.images||[]).slice(0,4);p.colors=p.colors||[];p.price=Math.round(Number(p.price))||0;if(!CATS[p.category])p.category='PowerBanks';data.products.push(p);have.add(p.id);n++}
+  touch();draw();show(n+' produit(s) importé(s). Vérifie puis clique sur « Publier les modifications ».',true);scrollTo(0,document.body.scrollHeight)
+ }catch(x){show('Fichier JSON invalide.',false)}});
 function show(t,ok){const m=$('msg');m.textContent=t;m.className='note '+(ok?'ok':'bad');m.hidden=false}
 </script></body></html>

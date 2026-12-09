@@ -5,6 +5,8 @@ const path = require('path');
 const crypto = require('crypto');
 
 const PHONE = /^0[5-7]\d{8}$/;
+// Tarifs de livraison par code wilaya : [à domicile, Stop Desk] (null = non indiqué). Grille indicative E-com Delivery.
+const SHIP={"01":[1100,750],"02":[680,400],"03":[880,550],"04":[700,350],"05":[700,400],"06":[700,400],"07":[950,620],"08":[1100,720],"09":[500,350],"10":[700,520],"11":[1600,1120],"12":[900,570],"13":[900,570],"14":[850,520],"15":[630,400],"16":[450,200],"17":[950,570],"18":[900,520],"19":[690,400],"20":[900,570],"21":[900,520],"22":[900,520],"23":[700,400],"24":[900,520],"25":[680,400],"26":[800,520],"27":[900,520],"28":[850,570],"29":[900,520],"30":[950,670],"31":[580,380],"32":[1100,670],"33":[1700,1200],"34":[800,520],"35":[550,350],"36":[850,520],"37":[1350,900],"38":[900,520],"39":[950,670],"40":[900,520],"41":[900,520],"42":[550,350],"43":[900,520],"44":[900,520],"45":[1100,670],"46":[900,520],"47":[950,620],"48":[900,520],"49":[1400,1000],"50":[null,null],"51":[950,620],"52":[1100,970],"53":[1600,1100],"54":[null,null],"55":[950,670],"56":[2400,1750],"57":[950,600],"58":[1000,550]};
 const clean = (v, max = 150) =>
   typeof v === 'string' ? v.replace(/[\u0000-\u001f\u007f]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, max) : '';
 const dzd = (n) => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ' ') + ' DA';
@@ -42,6 +44,12 @@ module.exports = async function handler(req, res) {
   if (!PHONE.test(customer.phone)) return fail(res, 400, 'phone');
   if (customer.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(customer.email)) return fail(res, 400, 'email');
 
+  // Frais de livraison : calculés côté serveur d'après la wilaya (ex. "16 - Alger") et le mode choisi.
+  const mode = body.delivery === 'desk' ? 'desk' : 'home';
+  const rate = SHIP[customer.wilaya.slice(0, 2)];
+  const shipFee = rate ? rate[mode === 'desk' ? 1 : 0] : null;
+  if (!Number.isInteger(shipFee)) return fail(res, 400, 'delivery');
+
   const raw = Array.isArray(body.items) ? body.items : [];
   if (raw.length < 1 || raw.length > 30) return fail(res, 400, 'cart');
   const lines = [];
@@ -61,13 +69,16 @@ module.exports = async function handler(req, res) {
     subtotal += price * qty;
     lines.push(`- ${qty} x ${(p.name && p.name.fr) || p.id}${colorName ? ' (' + colorName + ')' : ''} : ${dzd(price * qty)}`);
   }
+  const total = subtotal + shipFee;
 
   const ref = 'YZ-' + crypto.randomBytes(4).toString('hex').toUpperCase();
   const text = [
     `Commande ${ref} - À CONFIRMER`, '',
     `Prénom : ${customer.first}`, `Nom : ${customer.last}`, `Téléphone : ${customer.phone}`,
     `E-mail : ${customer.email || 'non renseigné'}`, `Wilaya : ${customer.wilaya}`, `Adresse : ${customer.address}`, '',
-    ...lines, `Sous-total hors livraison : ${dzd(subtotal)}`, 'Paiement à la livraison',
+    ...lines, `Sous-total produits : ${dzd(subtotal)}`,
+    `Livraison (${mode === 'desk' ? 'Stop Desk' : 'à domicile'}) : ${dzd(shipFee)}`,
+    `TOTAL À PAYER À LA LIVRAISON : ${dzd(total)}`, 'Paiement à la livraison',
   ].join('\n');
 
   try {
@@ -90,5 +101,5 @@ module.exports = async function handler(req, res) {
     console.error('Envoi impossible', ref);
     return fail(res, 502, 'send');
   }
-  return res.status(200).json({ ok: true, ref, total: subtotal });
+  return res.status(200).json({ ok: true, ref, total });
 };
