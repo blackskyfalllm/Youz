@@ -2,7 +2,7 @@
 // Variables Vercel : ADMIN_PASSWORD, GITHUB_TOKEN, GITHUB_REPO (ex : monpseudo/mon-depot), GITHUB_BRANCH (facultatif).
 const crypto = require('crypto');
 
-const CATS = ['Headphones', 'Earbuds', 'PowerBanks'];
+const CATS = ['Headphones', 'Earbuds', 'PowerBanks', 'Chargers', 'Accessories'];
 const IMG = /^(data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+\/=]+|images\/[\w.-]+)$/;
 const fails = new Map(); // essais ratés par adresse IP (mémoire du serveur : protection simple)
 const WAIT = 15 * 60 * 1000, MAX_FAILS = 8;
